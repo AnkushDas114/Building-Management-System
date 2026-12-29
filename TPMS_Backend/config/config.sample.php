@@ -2,7 +2,7 @@
 /*
  * BMS API: server configuration. Copy to config.php and replace every CHANGE_ME. config.php is never committed.
  * On the first request the API creates all tables and the first administrator.
- * Use a new, empty database, not the one of the old TPMS or of the TSO application.
+ * An empty database, or the one of the old TPMS: its tables are then DELETED with their data.
  * The database is created too if the MySQL user may do so; on most shared hosts create it in the control panel first.
  *
  * Environment variables win over this file: BMS_DB_HOST, BMS_DB_NAME, BMS_MAIL_HOST, ...

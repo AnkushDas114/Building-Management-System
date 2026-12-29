@@ -2,7 +2,7 @@
 declare(strict_types=1);
 namespace App\Core;
 
-/** Compares schema.php with the database, creates whatever is missing and the first administrator. Never drops or changes anything. */
+/** Compares schema.php with the database, creates whatever is missing and the first administrator. Drops nothing but the tables of the old TPMS, see OldTpms. */
 final class Setup
 {
     /** Runs on every request; usually two small queries. @return string[] what was done */
@@ -29,6 +29,7 @@ final class Setup
         $log = Db::locked('setup', 60, function () {
             $schema = require dirname(__DIR__) . '/schema.php';
             $have = self::columns();
+            if (!self::isOurs($have) && OldTpms::remove($have)) $have = self::columns();
             self::refuseForeignTables($schema, $have);
             $log = self::create($schema, $have);
             if ($log) error_log('BMS database set up: ' . implode(', ', $log));
@@ -59,12 +60,16 @@ final class Setup
         return $have;
     }
 
+    private static function isOurs(array $have): bool
+    {
+        return isset($have['bms_schema']) || isset($have['power_accounts']) || isset($have['reminder_log']);
+    }
+
     /** Tables of another application may be in the same database, but not under the names used here: they would get mixed up. */
     private static function refuseForeignTables(array $schema, array $have): void
     {
         $same = array_keys(array_intersect_key($have, $schema));
-        $ours = isset($have['bms_schema']) || isset($have['power_accounts']) || isset($have['reminder_log']);
-        if ($same && !$ours) {
+        if ($same && !self::isOurs($have)) {
             throw new HttpError(503, 'The database in config/config.php belongs to another application: it already has the tables ' . implode(', ', $same) . '. Nothing was changed. Create an empty database for this application.');
         }
     }

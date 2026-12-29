@@ -16,7 +16,7 @@ Multi-building property management: floors, units, tenants, leases, rent and ele
 > System" with its own desktop and mobile apps. Those apps stop working when this folder replaces it.
 > Back up the old folder (especially `config/config.php` and `storage/uploads`) and its database first.
 
-1. In the hosting control panel choose PHP 8.1 or newer and create a new, empty MySQL database with a user.
+1. In the hosting control panel choose PHP 8.1 or newer and create a MySQL database with a user (or use the one of the old TPMS, see below).
 2. Copy `TPMS_Backend/config/config.sample.php` to `config.php` in the same folder and replace every `CHANGE_ME`.
 3. Upload the whole `TPMS_Backend` folder (for an update: everything except `config/config.php` and `storage/`), including the hidden files `.htaccess` and `.user.ini`.
 4. Open `https://talentshapersorbit.com/TPMS_Backend/api/health`. This creates all tables and the administrator. `"needs_setup":false` means it is done.
@@ -24,8 +24,11 @@ Multi-building property management: floors, units, tenants, leases, rent and ele
 
 **Automatic database setup:** missing tables, columns, indexes and foreign keys are created on the first request, after every
 change of `src/schema.php`, once an hour, and whenever `/api/health` is opened. If somebody deletes a table or column, the
-structure comes back, the lost data does not. Nothing is ever dropped, renamed or retyped automatically. Tables of
+structure comes back, the lost data does not. Nothing of this application is ever dropped, renamed or retyped automatically. Tables of
 another application may be in the same database only if none has the same name.
+
+**Database of the old TPMS:** its tables are **deleted with all their data** on the first request, so this application starts
+empty. Export the database first if anybody still needs the old data. Tables of other applications are not touched.
 
 Errors are written to `TPMS_Backend/storage/logs/php.log` on the server. Uploaded documents are in `TPMS_Backend/storage/uploads`.
 
