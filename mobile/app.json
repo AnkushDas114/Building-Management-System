@@ -1,0 +1,21 @@
+{
+  "expo": {
+    "name": "Building Management",
+    "slug": "building-management",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "android": {
+      "package": "com.hhhh.buildingmanagement"
+    },
+    "ios": {
+      "bundleIdentifier": "com.hhhh.buildingmanagement",
+      "supportsTablet": true
+    },
+    "plugins": [
+      "@react-native-community/datetimepicker",
+      "expo-sharing",
+      "expo-status-bar"
+    ]
+  }
+}

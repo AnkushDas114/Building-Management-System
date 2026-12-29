@@ -1,0 +1,98 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+@custom-variant dark (&:is(.dark *));
+
+:root {
+  --radius: 0.75rem;
+  --background: #f5f6fa; --foreground: #101828;
+  --card: #ffffff; --card-foreground: #101828;
+  --popover: #ffffff; --popover-foreground: #101828;
+  --primary: #3454d1; --primary-foreground: #ffffff;
+  --secondary: #eef0f6; --secondary-foreground: #1d2939;
+  --muted: #eef0f6; --muted-foreground: #5b6478;
+  --accent: #eaeefc; --accent-foreground: #27409f;
+  --destructive: #c4303a; --success: #137a48; --warning: #8a5a00;
+  --border: #e4e7ef; --input: #d6dae6; --ring: #6d86e8;
+  --series-1: #257de0; --series-2: #f47230; --series-3: #00b894;
+  --sidebar: #101634; --sidebar-muted: #9aa4c7; --sidebar-active: #232c5c;
+}
+.dark {
+  --background: #0c0f17; --foreground: #e8ebf4;
+  --card: #141927; --card-foreground: #e8ebf4;
+  --popover: #191f30; --popover-foreground: #e8ebf4;
+  --primary: #7a93f5; --primary-foreground: #0a0f24;
+  --secondary: #1e2536; --secondary-foreground: #e8ebf4;
+  --muted: #1e2536; --muted-foreground: #98a2ba;
+  --accent: #212a4a; --accent-foreground: #cdd8ff;
+  --destructive: #e76f74; --success: #5cc48d; --warning: #dfae4c;
+  --border: #252d40; --input: #303950; --ring: #7a93f5;
+  --series-1: #338ced; --series-2: #e76624; --series-3: #00a888;
+  --sidebar: #0a0d1c; --sidebar-muted: #8f99bd; --sidebar-active: #1c2448;
+}
+@theme inline {
+  --color-background: var(--background); --color-foreground: var(--foreground);
+  --color-card: var(--card); --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover); --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary); --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary); --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted); --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent); --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive); --color-success: var(--success); --color-warning: var(--warning);
+  --color-border: var(--border); --color-input: var(--input); --color-ring: var(--ring);
+  --color-sidebar: var(--sidebar); --color-sidebar-muted: var(--sidebar-muted); --color-sidebar-active: var(--sidebar-active);
+  --radius-sm: calc(var(--radius) - 4px); --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius); --radius-xl: calc(var(--radius) + 4px);
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+@layer base {
+  * { @apply border-border outline-ring/50; }
+  body { @apply bg-background text-foreground antialiased; }
+  button:not(:disabled), [role="button"] { cursor: pointer; }
+}
+/* ---- Surfaces shared by every screen. ---- */
+[data-slot="card"] { border-color: var(--border); box-shadow: 0 1px 2px rgb(16 24 40 / 0.04), 0 4px 16px -8px rgb(16 24 40 / 0.08); }
+[data-slot="table-header"] th { font-size: 0.72rem; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted-foreground); }
+[data-slot="tabs-list"] { border: 1px solid var(--border); }
+/* ---- Phone layout. Unlayered on purpose so it wins over utility classes. ---- */
+@media (max-width: 639px) {
+  html { font-size: 14px; }
+  body { -webkit-tap-highlight-color: transparent; overscroll-behavior-y: none; }
+  input, textarea { font-size: 14px !important; }
+
+  [data-slot="card"] { gap: 0.75rem; padding-block: 1rem; border-radius: 1rem; box-shadow: 0 1px 2px rgb(16 24 40 / 0.04); }
+  [data-slot="card-header"], [data-slot="card-content"] { padding-inline: 1rem; }
+  [data-slot="card"].flush { padding: 0; gap: 0; }
+  [data-slot="card-title"] { font-size: 0.95rem; }
+
+  [data-slot="input"], [data-slot="select-trigger"] { height: 2.9rem; border-radius: 0.75rem; }
+  [data-slot="textarea"] { border-radius: 0.75rem; }
+
+  /* dialogs become bottom sheets */
+  [data-slot="dialog-content"], [data-slot="alert-dialog-content"] {
+    top: auto; bottom: 0; left: 0; translate: none; width: 100%; max-width: 100%; max-height: 92dvh; overflow-y: auto;
+    border-radius: 1.25rem 1.25rem 0 0; border-width: 1px 0 0; padding: 1.25rem 1rem calc(1rem + env(safe-area-inset-bottom));
+    text-align: left;
+  }
+  [data-slot="dialog-content"][data-state="open"], [data-slot="alert-dialog-content"][data-state="open"] { animation: sheet-up 0.24s cubic-bezier(0.2, 0.8, 0.2, 1); }
+  [data-slot="dialog-header"], [data-slot="alert-dialog-header"] { text-align: left; padding-right: 2rem; }
+  [data-slot="dialog-footer"] [data-slot="button"], [data-slot="alert-dialog-footer"] button { height: 2.9rem; border-radius: 0.75rem; }
+
+  /* tabs become a segmented control */
+  [data-slot="tabs-list"] { width: 100%; height: 2.6rem; border-radius: 0.8rem; scrollbar-width: none; }
+  [data-slot="tabs-trigger"] { flex: 1 0 auto; border-radius: 0.6rem; }
+
+  /* the screen's main action floats above the tab bar */
+  .fab-actions > [data-variant="default"]:last-child, [data-variant].fab {
+    position: fixed; right: 1rem; bottom: calc(4.9rem + env(safe-area-inset-bottom)); z-index: 25;
+    height: 3.25rem; padding-inline: 1.25rem; border-radius: 999px; box-shadow: 0 8px 24px rgb(0 0 0 / 0.25);
+  }
+}
+@keyframes sheet-up { from { transform: translateY(100%); } to { transform: translateY(0); } }
+.no-scrollbar { scrollbar-width: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
+@media print {
+  .no-print { display: none !important; }
+  body { background: #fff; }
+  :root, .dark { --background: #fff; --foreground: #000; --card: #fff; --card-foreground: #000; --muted-foreground: #444; --border: #ccc; }
+}
