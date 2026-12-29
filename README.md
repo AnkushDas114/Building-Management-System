@@ -6,7 +6,7 @@ Multi-building property management: floors, units, tenants, leases, rent and ele
 |---|---|
 | `TPMS_Backend/` | Core PHP REST API (PHP 8.1+, 8.3 recommended), MySQL. This whole folder goes to the web server. |
 | `TPMS_Backend/config/config.php` | Server settings and secrets: database login, first administrator, mail. Never committed. |
-| `TPMS_Backend/src/migrations/` | The tables. For a change add the next numbered `.sql` file; it is applied on the next request. |
+| `TPMS_Backend/src/schema.php` | The only place where tables are defined. |
 | `frontend/` | Website (React, Vite, Tailwind, shadcn/ui). |
 | `mobile/` | App for Android and iOS (React Native, Expo). |
 
@@ -21,6 +21,11 @@ Multi-building property management: floors, units, tenants, leases, rent and ele
 3. Upload the whole `TPMS_Backend` folder (for an update: everything except `config/config.php` and `storage/`), including the hidden files `.htaccess` and `.user.ini`.
 4. Open `https://talentshapersorbit.com/TPMS_Backend/api/health`. This creates all tables and the administrator. `"needs_setup":false` means it is done.
 5. Sign in, then remove the `admin` block from `config.php` on the server.
+
+**Automatic database setup:** missing tables, columns, indexes and foreign keys are created on the first request, after every
+change of `src/schema.php`, once an hour, and whenever `/api/health` is opened. If somebody deletes a table or column, the
+structure comes back, the lost data does not. Nothing is ever dropped, renamed or retyped automatically. Tables of
+another application may be in the same database only if none has the same name.
 
 Errors are written to `TPMS_Backend/storage/logs/php.log` on the server. Uploaded documents are in `TPMS_Backend/storage/uploads`.
 

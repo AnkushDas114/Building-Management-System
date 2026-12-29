@@ -2,61 +2,137 @@
 declare(strict_types=1);
 namespace App\Core;
 
-/** Applies new files from src/migrations and creates the first administrator. Runs on every request; usually one small query. */
+/** Compares schema.php with the database, creates whatever is missing and the first administrator. Never drops or changes anything. */
 final class Setup
 {
-    /** @return string[] what was done */
+    /** Runs on every request; usually two small queries. @return string[] what was done */
     public static function run(): array
     {
-        $files = [];
-        foreach (glob(dirname(__DIR__) . '/migrations/*.sql') ?: [] as $file) $files[basename($file)] = $file;
-        $log = array_diff_key($files, self::applied() ?? []) ? Db::locked('setup', 60, fn () => self::migrate($files)) : [];
-        if ($log === null) throw new HttpError(503, 'The database is being set up. Try again in a minute.');
+        $log = self::storedHash() === self::hash() ? [] : self::provision();
         if ((string) Config::get('admin.email', '') !== '' && !Db::value('SELECT 1 FROM users LIMIT 1')) {
             Db::locked('setup', 60, function () use (&$log) {
-                if (Db::value('SELECT 1 FROM users LIMIT 1')) return;
-                $log[] = self::createAdmin();
+                if (!Db::value('SELECT 1 FROM users LIMIT 1')) $log[] = self::createAdmin();
             });
         }
         return $log;
     }
 
-    /** Names of applied migrations, or null when the database is new. */
-    private static function applied(): ?array
+    /** Was this error caused by a table or column that does not exist? */
+    public static function isMissing(\Throwable $e): bool
+    {
+        return $e instanceof \PDOException && in_array($e->getCode(), ['42S02', '42S22'], true);
+    }
+
+    /** Full comparison, whether or not schema.php changed. @return string[] what was created */
+    public static function provision(): array
+    {
+        $log = Db::locked('setup', 60, function () {
+            $schema = require dirname(__DIR__) . '/schema.php';
+            $have = self::columns();
+            self::refuseForeignTables($schema, $have);
+            $log = self::create($schema, $have);
+            if ($log) error_log('BMS database set up: ' . implode(', ', $log));
+            Db::pdo()->exec('CREATE TABLE IF NOT EXISTS bms_schema (id INT NOT NULL PRIMARY KEY, hash CHAR(64) NOT NULL, applied_at DATETIME NOT NULL)');
+            Db::run('REPLACE INTO bms_schema (id, hash, applied_at) VALUES (1, ?, NOW())', [self::hash()]);
+            return $log;
+        });
+        return $log ?? throw new HttpError(503, 'The database is being set up. Try again in a minute.');
+    }
+
+    private static function hash(): string { return hash_file('sha256', dirname(__DIR__) . '/schema.php'); }
+
+    private static function storedHash(): ?string
     {
         try {
-            return array_flip(array_column(Db::all('SELECT name FROM schema_migrations'), 'name'));
+            return Db::value('SELECT hash FROM bms_schema WHERE id = 1');
         } catch (\PDOException $e) {
-            if ($e->getCode() === '42S02') return null;
+            if (self::isMissing($e)) return null;
             throw $e;
         }
     }
 
-    private static function migrate(array $files): array
+    /** @return array<string, array<string, true>> existing columns by table */
+    private static function columns(): array
     {
-        $done = self::applied();   // again, now that no other request is doing this
-        if ($done === null) {
-            if (Db::run('SHOW TABLES')->fetch()) {
-                throw new HttpError(503, 'The database in config/config.php already contains other tables. Create an empty database for this application.');
-            }
-            Db::pdo()->exec('CREATE TABLE schema_migrations (name VARCHAR(100) PRIMARY KEY, applied_at DATETIME DEFAULT CURRENT_TIMESTAMP)');
-            $done = [];
+        $have = [];
+        foreach (Db::all('SELECT table_name AS t, column_name AS c FROM information_schema.columns WHERE table_schema = DATABASE()') as $r) $have[$r['t']][$r['c']] = true;
+        return $have;
+    }
+
+    /** Tables of another application may be in the same database, but not under the names used here: they would get mixed up. */
+    private static function refuseForeignTables(array $schema, array $have): void
+    {
+        $same = array_keys(array_intersect_key($have, $schema));
+        $ours = isset($have['bms_schema']) || isset($have['power_accounts']) || isset($have['reminder_log']);
+        if ($same && !$ours) {
+            throw new HttpError(503, 'The database in config/config.php belongs to another application: it already has the tables ' . implode(', ', $same) . '. Nothing was changed. Create an empty database for this application.');
         }
+    }
+
+    private static function create(array $schema, array $have): array
+    {
         $log = [];
-        foreach ($files as $name => $file) {
-            if (isset($done[$name])) continue;
-            // MySQL cannot roll back table changes, so every statement is remembered: after an interruption it continues there.
-            $statements = array_values(array_filter(array_map('trim', explode(";\n", file_get_contents($file) . "\n"))));
-            foreach ($statements as $i => $sql) {
-                if (isset($done["$name#$i"])) continue;
-                Db::pdo()->exec($sql);
-                Db::insert('schema_migrations', ['name' => "$name#$i"]);
+        $list = fn (array $columns) => '(' . implode(', ', array_map(fn ($c) => "`$c`", $columns)) . ')';
+
+        // 1. Tables and columns
+        foreach ($schema as $table => $def) {
+            if (!isset($have[$table])) {
+                $parts = [];
+                foreach ($def['columns'] as $name => $type) $parts[] = "`$name` $type";
+                $parts[] = 'PRIMARY KEY ' . $list($def['primary']);
+                foreach ($def['unique'] ?? [] as $columns) $parts[] = 'UNIQUE KEY ' . $list($columns);
+                foreach ($def['index'] ?? [] as $columns) $parts[] = 'KEY ' . $list($columns);
+                Db::pdo()->exec("CREATE TABLE `$table` (" . implode(', ', $parts) . ') ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
+                $log[] = "table $table";
+                continue;
             }
-            Db::insert('schema_migrations', ['name' => $name]);
-            Db::run('DELETE FROM schema_migrations WHERE name LIKE ?', ["$name#%"]);
-            $log[] = "Applied $name";
+            $after = 'FIRST';
+            foreach ($def['columns'] as $name => $type) {
+                if (!isset($have[$table][$name])) {
+                    $key = $def['primary'] === [$name] ? ' PRIMARY KEY' : '';
+                    $sql = "ALTER TABLE `$table` ADD COLUMN `$name` ";
+                    // Existing rows can make NOT NULL impossible, e.g. for dates.
+                    $log[] = self::attempt("$sql$type$key $after", "column $table.$name", $sql . str_replace('NOT NULL', 'NULL', $type) . " $after");
+                }
+                $after = "AFTER `$name`";
+            }
+        }
+
+        // 2. Indexes, then foreign keys once every table exists. Existing rows can make these impossible
+        // (duplicates, orphans): that is logged and the application keeps running.
+        $indexes = [];
+        foreach (Db::all('SELECT table_name AS t, index_name AS n, non_unique AS nu, column_name AS c FROM information_schema.statistics WHERE table_schema = DATABASE() ORDER BY table_name, index_name, seq_in_index') as $r) {
+            $indexes[$r['t']][$r['n']]['unique'] = !$r['nu'];
+            $indexes[$r['t']][$r['n']]['columns'][] = $r['c'];
+        }
+        $foreign = [];
+        foreach (Db::all('SELECT table_name AS t, column_name AS c, referenced_table_name AS r FROM information_schema.key_column_usage WHERE table_schema = DATABASE() AND referenced_table_name IS NOT NULL') as $r) $foreign["{$r['t']}.{$r['c']}.{$r['r']}"] = true;
+        foreach ($schema as $table => $def) {
+            foreach (['unique' => 'UNIQUE KEY', 'index' => 'KEY'] as $kind => $sql) {
+                foreach ($def[$kind] ?? [] as $columns) {
+                    $found = array_filter($indexes[$table] ?? [], fn ($i) => $i['columns'] === $columns && ($kind === 'index' || $i['unique']));
+                    if (!$found) $log[] = self::attempt("ALTER TABLE `$table` ADD $sql " . $list($columns), "index $table" . $list($columns));
+                }
+            }
+        }
+        foreach ($schema as $table => $def) {
+            foreach ($def['foreign'] ?? [] as [$column, $target, $onDelete]) {
+                if (isset($foreign["$table.$column.$target"])) continue;
+                $log[] = self::attempt("ALTER TABLE `$table` ADD FOREIGN KEY (`$column`) REFERENCES `$target` (id) ON DELETE $onDelete", "foreign key $table.$column");
+            }
         }
         return $log;
+    }
+
+    private static function attempt(string $sql, string $label, ?string $otherwise = null): string
+    {
+        try {
+            Db::pdo()->exec($sql);
+            return $label;
+        } catch (\PDOException $e) {
+            if ($otherwise !== null) return self::attempt($otherwise, "$label (empty allowed)");
+            return "FAILED $label: " . $e->getMessage();
+        }
     }
 
     private static function createAdmin(): string

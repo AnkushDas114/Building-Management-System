@@ -36,11 +36,18 @@ final class App
             if ($request->method !== 'GET' && ($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '') !== 'fetch') {
                 throw new HttpError(403, 'Request blocked.');
             }
-            Setup::run();
+            try {
+                Setup::run();
+                $result = self::dispatch($request);
+            } catch (\PDOException $e) {
+                // A table or column was removed by hand: create it again.
+                if (!Setup::isMissing($e) || !Setup::provision()) throw $e;
+                Setup::run();
+                // Only reading is repeated: a change could already be half done.
+                if ($request->method !== 'GET') throw new HttpError(503, 'The database was repaired. Please try again.');
+                $result = self::dispatch($request);
+            }
             $ready = true;
-            $router = new Router();
-            require dirname(__DIR__) . '/routes.php';
-            $result = $router->dispatch($request);
             if ($result !== null) self::send($request->method === 'POST' ? 201 : 200, $result);
         } catch (HttpError $e) {
             self::send($e->status, ['error' => $e->getMessage(), 'fields' => (object) $e->fields]);
@@ -49,6 +56,13 @@ final class App
             self::send($status, ['error' => $message]);
         }
         if ($ready && Config::bool('background', true)) self::afterResponse();
+    }
+
+    private static function dispatch(Request $request): mixed
+    {
+        $router = new Router();
+        require dirname(__DIR__) . '/routes.php';
+        return $router->dispatch($request);
     }
 
     public static function isHttps(): bool

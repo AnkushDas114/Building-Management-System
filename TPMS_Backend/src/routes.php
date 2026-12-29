@@ -14,7 +14,7 @@ $ADMIN = [];                                   // super_admin only
 
 $r = fn (string $method, string $path, array $handler, array|string|null $roles = '*') => $router->add($method, "/api$path", $handler(...), $roles);
 
-$router->add('GET', '/api/health', fn () => ['ok' => true, 'needs_setup' => !Db::value('SELECT 1 FROM users LIMIT 1')], null);
+$router->add('GET', '/api/health', [Office::class, 'health'](...), null);
 
 $r('POST', '/auth/login', [Auth::class, 'login'], null);
 $r('POST', '/auth/logout', [Auth::class, 'logout'], null);

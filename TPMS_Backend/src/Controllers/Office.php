@@ -2,11 +2,18 @@
 declare(strict_types=1);
 namespace App\Controllers;
 
-use App\Core\{Db, HttpError, Request};
+use App\Core\{Db, HttpError, Request, Setup};
 use App\Services\{Access, Audit, Jobs, Notify};
 
 final class Office
 {
+    /** Also checks every table and column. "database" tells what was missing and has just been created. */
+    public static function health(Request $r): array
+    {
+        $created = Setup::provision();
+        return ['ok' => !preg_grep('/^FAILED/', $created), 'needs_setup' => !Db::value('SELECT 1 FROM users LIMIT 1'), 'database' => $created ? count($created) . ' missing parts created' : 'complete'];
+    }
+
     public static function expenses(Request $r): array
     {
         [$where, $params] = Access::scope($r->user, 'e', $r->int('building_id'), false);

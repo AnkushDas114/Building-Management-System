@@ -1,1 +1,0 @@
-ALTER TABLE email_queue ADD COLUMN retry_at DATETIME NULL;

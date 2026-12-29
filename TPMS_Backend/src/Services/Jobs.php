@@ -2,7 +2,7 @@
 declare(strict_types=1);
 namespace App\Services;
 
-use App\Core\{Db, Money};
+use App\Core\{Db, Money, Setup};
 use DateTimeImmutable as Date;
 
 /** Daily housekeeping. Every step is idempotent so it can run many times a day. */
@@ -30,6 +30,7 @@ final class Jobs
             $result = Db::locked('jobs', 0, function () {
                 if (time() - (int) Db::value("SELECT value FROM settings WHERE name = 'last_jobs_run'") < 3600) return [];
                 Db::run("REPLACE INTO settings (name, value) VALUES ('last_jobs_run', ?)", [(string) time()]);
+                Setup::provision();   // creates again what was removed from the database by hand
                 return self::run();
             }) ?? [];
         }
