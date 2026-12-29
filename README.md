@@ -41,6 +41,18 @@ links, and on a subdomain only that address may call the API.
 ## Mobile app
 
 It uses `https://talentshapersorbit.com/TPMS_Backend` by itself: `cd mobile && npm install && npm start`.
+For another server open **Server settings** on the sign-in screen.
+
+Building the APK (Node 22, Java 17 and the Android SDK with NDK):
+
+```bash
+cd mobile && npm ci && npx expo prebuild -p android
+cd android && ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a
+mkdir -p ../../frontend/public/downloads
+cp app/build/outputs/apk/release/app-release.apk ../../frontend/public/downloads/building-management.apk
+```
+Once that file is online with the website, the Dashboard shows **Download app**. The APK is signed with a debug key:
+fine for installing directly, not for the Play Store.
 
 ## Run it on this computer
 

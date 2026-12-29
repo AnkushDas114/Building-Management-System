@@ -1,7 +1,20 @@
 import { DeviceEventEmitter } from "react-native";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 
-// The same PHP backend as the web app. For a local one: EXPO_PUBLIC_API_URL=http://localhost:8081 npm start
-export const API_URL = process.env.EXPO_PUBLIC_API_URL || "https://talentshapersorbit.com/TPMS_Backend";
+// The same PHP backend as the web app. Another address can be typed on the sign-in screen ("Server settings") and is
+// remembered, e.g. http://localhost:8081 on the emulator after "adb reverse tcp:8081 tcp:8081".
+const DEFAULT_URL = process.env.EXPO_PUBLIC_API_URL || "https://talentshapersorbit.com/TPMS_Backend";
+let server = DEFAULT_URL;
+export const serverReady = AsyncStorage.getItem("server").then((v) => { if (v) server = v; }).catch(() => {});
+export const serverUrl = () => server;
+export function setServerUrl(value) {
+  const clean = value.trim().replace(/\/+$/, "").replace(/\/api$/, "");
+  // Without http(s):// in front: plain http only for this computer or an IP address, so passwords are never sent openly.
+  const local = /^(localhost|\d+(\.\d+){3})(:|\/|$)/i.test(clean);
+  server = !clean ? DEFAULT_URL : /^https?:\/\//i.test(clean) ? clean : `${local ? "http" : "https"}://${clean}`;
+  AsyncStorage.setItem("server", server);
+  return server;
+}
 
 export class ApiError extends Error {
   constructor(message, status, fields) {
@@ -12,10 +25,11 @@ export class ApiError extends Error {
 }
 
 export async function api(path, { method = "GET", body } = {}) {
+  await serverReady;
   const isForm = body instanceof FormData;
   let res;
   try {
-    res = await fetch(`${API_URL}/api${path}`, {
+    res = await fetch(`${server}/api${path}`, {
       method,
       credentials: "include", // the phone keeps the session cookie, as a browser does
       headers: { "X-Requested-With": "fetch", ...(body && !isForm ? { "Content-Type": "application/json" } : {}) },

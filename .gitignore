@@ -8,3 +8,5 @@ dist/
 .DS_Store
 backups/
 .expo/
+mobile/android/
+mobile/ios/

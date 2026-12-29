@@ -68,8 +68,8 @@ function Signed({ user }) {
     setBuildingId: (id) => { setChosen(String(id)); AsyncStorage.setItem("building", String(id)); },
     logout: async () => {
       await api("/auth/logout", { method: "POST" }).catch(() => {});
-      client.clear();
       client.setQueryData(["me"], null);
+      client.removeQueries({ predicate: (q) => q.queryKey[0] !== "me" }); // clear() would drop the watcher of "me"
     },
   };
 
