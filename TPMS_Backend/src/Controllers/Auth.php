@@ -2,7 +2,7 @@
 declare(strict_types=1);
 namespace App\Controllers;
 
-use App\Core\{Auth as Session, Config, Db, HttpError, Request};
+use App\Core\{Auth as Session, Db, HttpError, Request, Site};
 use App\Services\{Audit, Notify};
 
 final class Auth
@@ -36,6 +36,7 @@ final class Auth
         }
         Db::run('DELETE FROM login_attempts WHERE email = ?', [$email]);
         Session::login((int) $user['id']);
+        if ($user['role'] === 'super_admin') Site::remember($_SERVER['HTTP_ORIGIN'] ?? '');
         return self::publicUser((int) $user['id']);
     }
 
@@ -54,7 +55,7 @@ final class Auth
         $token = bin2hex(random_bytes(32));
         Db::run('DELETE FROM user_tokens WHERE user_id = ?', [$userId]);
         Db::insert('user_tokens', ['user_id' => $userId, 'token_hash' => hash('sha256', $token), 'expires_at' => date('Y-m-d H:i:s', time() + ($isReset ? 3600 : 7 * 86400))]);
-        $url = rtrim((string) Config::get('app_url'), '/') . "/invite?token=$token";
+        $url = Site::url() . "/invite?token=$token";
         $subject = $isReset ? 'Reset your password' : 'Your building portal account';
         $intro = $isReset ? 'Use this link within one hour to choose a new password:' : 'An account has been created for you. Choose your password here (valid for 7 days):';
         Notify::email($user['email'], $subject, "Hello {$user['name']},\n\n$intro\n$url\n");

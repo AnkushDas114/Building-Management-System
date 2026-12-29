@@ -8,7 +8,7 @@ final class Mailer
     public static function send(string $to, string $subject, string $body): void
     {
         $host = (string) Config::get('mail.host', '');
-        $domain = preg_replace('/^www\./', '', (string) parse_url((string) Config::get('app_url'), PHP_URL_HOST)) ?: 'localhost';
+        $domain = Site::DOMAIN;
         $from = (string) (Config::get('mail.from') ?: Config::get('mail.user') ?: "no-reply@$domain");
         $to = str_replace(["\r", "\n", '<', '>'], '', $to);
         $encode = fn (string $s) => '=?UTF-8?B?' . base64_encode(preg_replace('/[\r\n]+/', ' ', $s)) . '?=';

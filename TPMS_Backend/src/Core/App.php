@@ -12,10 +12,10 @@ final class App
         header('X-Content-Type-Options: nosniff');
         header('Cache-Control: no-store');
         $ready = false;
-        // The website may live on another subdomain. Only the one in app_url is allowed; the session cookie stays same-site.
+        // The website may live on a subdomain; the session cookie stays same-site. On Vercel there is no cross-origin request.
         header('Vary: Origin');
         $origin = $_SERVER['HTTP_ORIGIN'] ?? '';
-        if ($origin !== '' && $origin === rtrim((string) Config::get('app_url'), '/')) {
+        if (Site::isOurs($origin)) {
             header("Access-Control-Allow-Origin: $origin");
             header('Access-Control-Allow-Credentials: true');
             header('Access-Control-Allow-Methods: GET, POST, PUT, DELETE');
@@ -28,11 +28,11 @@ final class App
         }
         try {
             Config::assertReady();
-            if (str_starts_with((string) Config::get('app_url'), 'https://') && !self::isHttps()) {
+            if (PHP_SAPI !== 'cli-server' && Config::bool('force_https', true) && !self::isHttps()) {
                 throw new HttpError(403, 'Please use https:// in the address.');
             }
             $request = Request::capture();
-            // Custom header cannot be sent cross-site without a CORS preflight, which we allow only for app_url.
+            // Custom header cannot be sent cross-site without a CORS preflight, which we allow only for our own website.
             if ($request->method !== 'GET' && ($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '') !== 'fetch') {
                 throw new HttpError(403, 'Request blocked.');
             }

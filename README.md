@@ -5,7 +5,7 @@ Multi-building property management: floors, units, tenants, leases, rent and ele
 | Folder | What it is |
 |---|---|
 | `TPMS_Backend/` | Core PHP REST API (PHP 8.1+, 8.3 recommended), MySQL. This whole folder goes to the web server. |
-| `TPMS_Backend/config/config.php` | Server settings and secrets: database login, website address, first administrator, mail. Never committed. |
+| `TPMS_Backend/config/config.php` | Server settings and secrets: database login, first administrator, mail. Never committed. |
 | `TPMS_Backend/src/migrations/` | The tables. For a change add the next numbered `.sql` file; it is applied on the next request. |
 | `frontend/` | Website (React, Vite, Tailwind, shadcn/ui). |
 | `mobile/` | App for Android and iOS (React Native, Expo). |
@@ -35,8 +35,9 @@ Optional cron job, so that rent invoices, reminders and emails also run while no
 - **A subdomain such as `https://pms.talentshapersorbit.com`**: upload the contents of `dist` into the folder of that
   subdomain, including `.htaccess`. Not into the folder of the TSO website: it would replace that website.
 
-`app_url` in `config.php` must be exactly the address where the website opens. It is used in invitation and password
-links, and on a subdomain only that address may call the API.
+The address of the website is not configured anywhere: the backend remembers where the Super Admin last signed in and uses
+it in invitation and password links. So sign in on the website once before inviting anybody from the mobile app. To fix
+the address, add `'app_url' => 'https://...'` to `config.php`.
 
 ## Mobile app
 
@@ -56,7 +57,7 @@ fine for installing directly, not for the Play Store.
 
 ## Run it on this computer
 
-1. Start MySQL and fill in `TPMS_Backend/config/config.php` with `'app_url' => 'http://localhost:5173'`.
+1. Start MySQL and fill in `TPMS_Backend/config/config.php`.
 2. `cd TPMS_Backend && php -S localhost:8081 index.php`
 3. `cd frontend && npm install && npm run dev`, then open http://localhost:5173
 

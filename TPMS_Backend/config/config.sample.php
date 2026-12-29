@@ -5,7 +5,7 @@
  * Use a new, empty database, not the one of the old TPMS or of the TSO application.
  * The database is created too if the MySQL user may do so; on most shared hosts create it in the control panel first.
  *
- * Environment variables win over this file: BMS_DB_HOST, BMS_DB_NAME, BMS_APP_URL, BMS_MAIL_HOST, ...
+ * Environment variables win over this file: BMS_DB_HOST, BMS_DB_NAME, BMS_MAIL_HOST, ...
  */
 return [
     'db' => [
@@ -15,10 +15,6 @@ return [
         'user' => 'CHANGE_ME',
         'pass' => 'CHANGE_ME',
     ],
-
-    // Address where the website (frontend) opens, without a slash at the end, e.g. https://pms.talentshapersorbit.com
-    // Not the address of this API. Used in invitation and password links. With https:// the API refuses plain http.
-    'app_url' => 'CHANGE_ME',
 
     // First administrator (Super Admin): created only while there are no users. Password: 10 characters or more.
     // Remove this block after the first sign-in.
@@ -38,6 +34,9 @@ return [
         'from' => '',            // empty = same as user
         'from_name' => 'Building Management',
     ],
+
+    // Refuse plain http, so that passwords are never sent unencrypted.
+    'force_https' => true,
 
     'timezone' => 'Asia/Kolkata',
 ];

@@ -36,7 +36,7 @@ final class Config
     /** Stops with a clear message while config.php is not filled in. */
     public static function assertReady(): void
     {
-        $open = array_filter(['db.name', 'db.user', 'db.pass', 'app_url'], fn ($k) => self::get($k) === null);
+        $open = array_filter(['db.name', 'db.user', 'db.pass'], fn ($k) => self::get($k) === null);
         if ($open) throw new HttpError(503, 'Setup incomplete: open config/config.php on the server and fill in ' . implode(', ', $open) . '.');
     }
 }
