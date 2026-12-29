@@ -1,9 +1,11 @@
 <?php
 declare(strict_types=1);
-require __DIR__ . '/../src/bootstrap.php';
+require __DIR__ . '/../bootstrap.php';
 
 use App\Services\{Jobs, Notify};
 
+// "--once" does one round and stops, for hosts that only offer cron.
+$once = in_array('--once', $argv, true);
 $lastJobs = 0;
 while (true) {
     try {
@@ -12,6 +14,7 @@ while (true) {
             $lastJobs = time();
         }
         Notify::flushEmails();
+        if ($once) exit(0);
     } catch (\Throwable $e) {
         error_log('Scheduler: ' . $e->getMessage());
         exit(1);   // Docker restarts us with a fresh database connection

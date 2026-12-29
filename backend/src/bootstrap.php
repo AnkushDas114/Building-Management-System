@@ -7,4 +7,4 @@ spl_autoload_register(function (string $class): void {
         require $file;
     }
 });
-date_default_timezone_set(getenv('TZ') ?: 'UTC');
+require __DIR__ . '/../config/config.php';

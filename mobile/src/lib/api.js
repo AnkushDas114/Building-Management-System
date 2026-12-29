@@ -1,7 +1,18 @@
 import { DeviceEventEmitter } from "react-native";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 
-// The same PHP backend as the web app. On the Android emulator, "adb reverse tcp:8080 tcp:8080" makes this work.
-export const API_URL = process.env.EXPO_PUBLIC_API_URL || "http://localhost:8080";
+// The same PHP backend as the web app. The default suits the emulator ("adb reverse tcp:8080 tcp:8080");
+// on a real phone the address is typed on the sign-in screen and remembered.
+const DEFAULT_URL = process.env.EXPO_PUBLIC_API_URL || "http://localhost:8080";
+let server = DEFAULT_URL;
+export const serverReady = AsyncStorage.getItem("server").then((v) => { if (v) server = v; }).catch(() => {});
+export const serverUrl = () => server;
+export function setServerUrl(value) {
+  const clean = value.trim().replace(/\/+$/, "").replace(/\/api$/, "");
+  server = !clean ? DEFAULT_URL : /^https?:\/\//i.test(clean) ? clean : `http://${clean}`;
+  AsyncStorage.setItem("server", server);
+  return server;
+}
 
 export class ApiError extends Error {
   constructor(message, status, fields) {
@@ -12,10 +23,11 @@ export class ApiError extends Error {
 }
 
 export async function api(path, { method = "GET", body } = {}) {
+  await serverReady;
   const isForm = body instanceof FormData;
   let res;
   try {
-    res = await fetch(`${API_URL}/api${path}`, {
+    res = await fetch(`${server}/api${path}`, {
       method,
       credentials: "include", // the phone keeps the session cookie, as a browser does
       headers: { "X-Requested-With": "fetch", ...(body && !isForm ? { "Content-Type": "application/json" } : {}) },

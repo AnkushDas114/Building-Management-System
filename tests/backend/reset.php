@@ -1,5 +1,5 @@
 <?php
-require __DIR__ . '/../src/bootstrap.php';
+require '/var/www/app/src/bootstrap.php';
 use App\Core\Db;
 
 if (!str_ends_with((string) getenv('DB_NAME'), '_test')) exit("Refusing to reset a non-test database.\n");

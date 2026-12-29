@@ -1,0 +1,6 @@
+*
+!backend
+!docker
+backend/config/config.local.php
+backend/storage/logs/*
+backend/uploads/*

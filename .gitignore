@@ -4,3 +4,12 @@ dist/
 .DS_Store
 backups/
 .expo/
+backend/config/config.local.php
+backend/storage/logs/*
+!backend/storage/logs/.gitkeep
+backend/uploads/*
+!backend/uploads/.htaccess
+!backend/uploads/.gitkeep
+downloads/*.apk
+mobile/android/
+mobile/ios/

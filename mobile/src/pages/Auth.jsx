@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { KeyboardAvoidingView, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useQueryClient } from "@tanstack/react-query";
@@ -6,7 +6,7 @@ import { Building2 } from "lucide-react-native";
 import { Button, Card, Input, Row, T } from "@/components/ui";
 import { Field } from "@/components/common";
 import { useTheme } from "@/lib/app";
-import { api } from "@/lib/api";
+import { api, serverReady, serverUrl, setServerUrl } from "@/lib/api";
 
 function Shell({ title, description, children }) {
   const { colors } = useTheme();
@@ -62,6 +62,19 @@ function AuthForm({ fields, label, onSubmit, footer }) {
   );
 }
 
+/** Where the backend runs. Only needed when it is not the default, e.g. on a real phone. */
+function Server() {
+  const [open, setOpen] = useState(false);
+  const [value, setValue] = useState("");
+  useEffect(() => { serverReady.then(() => setValue(serverUrl())); }, []);
+  if (!open) return <Button variant="ghost" size="sm" title="Server settings" onPress={() => setOpen(true)} />;
+  return (
+    <Field label="Server address" hint="The address you open the web app on, e.g. https://building.example.com">
+      <Input accessibilityLabel="Server address" value={value} autoCapitalize="none" keyboardType="url" onChangeText={setValue} onEndEditing={() => setValue(setServerUrl(value))} />
+    </Field>
+  );
+}
+
 export function Login({ onForgot }) {
   const client = useQueryClient();
   return (
@@ -70,10 +83,10 @@ export function Login({ onForgot }) {
         fields={[{ name: "email", label: "Email", type: "email", auto: "email" }, { name: "password", label: "Password", type: "password", auto: "password" }]}
         onSubmit={async (values) => {
           const user = await api("/auth/login", { method: "POST", body: { ...values, email: (values.email || "").trim() } });
-          client.clear();
+          client.removeQueries({ predicate: (q) => q.queryKey[0] !== "me" }); // clear() would drop the watcher of "me"
           client.setQueryData(["me"], user);
         }}
-        footer={<Button variant="ghost" title="Forgot your password?" onPress={onForgot} />} />
+        footer={<><Button variant="ghost" title="Forgot your password?" onPress={onForgot} /><Server /></>} />
     </Shell>
   );
 }

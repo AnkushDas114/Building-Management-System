@@ -1,0 +1,6 @@
+Options -Indexes
+RewriteEngine On
+# Only index.php is meant to be reached from the web.
+RewriteRule ^(config|src|storage|uploads)(/|$) - [F,L]
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteRule ^ index.php [QSA,L]

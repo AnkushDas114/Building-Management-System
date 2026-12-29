@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-require __DIR__ . '/../src/bootstrap.php';
+require __DIR__ . '/src/bootstrap.php';
 
 use App\Core\{HttpError, Request, Router};
 
@@ -21,7 +21,7 @@ try {
         throw new HttpError(403, 'Request blocked.');
     }
     $router = new Router();
-    require __DIR__ . '/../src/routes.php';
+    require __DIR__ . '/src/routes.php';
     $result = $router->dispatch($request);
     if ($result !== null) $respond($request->method === 'POST' ? 201 : 200, $result);
 } catch (HttpError $e) {

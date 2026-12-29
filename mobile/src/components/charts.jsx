@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 import { Button, Card, CardTitle, Row, T } from "@/components/ui";
 import { Empty } from "@/components/common";
@@ -17,6 +17,7 @@ export function BarCard({ title, data, x, series, format = compact, tickX = (v) 
   const bar = series.length > 2 ? 8 : series.length > 1 ? 11 : 18;
   const group = Math.max(data.length ? width / data.length : 0, series.length * (bar + 2) + 16);
   const chosen = data[picked];
+  const scroller = useRef(null);
 
   return (
     <Card>
@@ -38,7 +39,7 @@ export function BarCard({ title, data, x, series, format = compact, tickX = (v) 
               {[max, max / 2, 0].map((v, i) => <T key={i} size={9.5} muted>{compact(v)}</T>)}
             </View>
             <View style={{ flex: 1 }} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
-              <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+              <ScrollView ref={scroller} horizontal showsHorizontalScrollIndicator={false} onContentSizeChange={() => x === "month" && scroller.current?.scrollToEnd({ animated: false })}>
                 {data.map((d, i) => (
                   <Pressable key={d[x]} accessibilityLabel={`${tickX(d[x])}: ${series.map((s) => `${s.label} ${format(Number(d[s.key]))}`).join(", ")}`} onPress={() => setPicked(picked === i ? null : i)}
                     style={{ width: group, alignItems: "center", backgroundColor: picked === i ? colors.muted : "transparent", borderRadius: 6 }}>

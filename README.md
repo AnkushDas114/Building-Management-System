@@ -6,6 +6,7 @@ Multi-building property management: floors, units, tenants, leases, rent and ele
 |---|---|---|
 | Frontend | React (JavaScript), Vite, Tailwind, shadcn/ui, served by nginx | `frontend/` |
 | Backend | Core PHP 8.3, no framework, no Composer packages | `backend/` |
+| Mobile app | React Native with Expo (same screens, same backend) | `mobile/` |
 | Database | MySQL 8.4 | volume `db_data` |
 | Local email | Mailpit (catches all mail, nothing leaves your machine) | |
 
@@ -36,7 +37,7 @@ With `SEED_DEMO=true`, the first start creates sample data. All accounts use `DE
 | tenant@example.test | Tenant Admin |
 | staff@example.test | Tenant User |
 
-`kirti@example.test` is the owner of a sample tenant company (Kirti Solar Power) with paid, overdue and upcoming bills. To add it to existing data: `docker compose exec backend php /var/www/app/bin/demo_company.php`.
+`kirti@example.test` is the owner of a sample tenant company (Kirti Solar Power) with paid, overdue and upcoming bills. To add it to existing data: `docker compose exec backend php /var/www/app/src/bin/demo_company.php`.
 
 For an empty system, set `SEED_DEMO=false` before the first start; only `admin@example.test` is created.
 
@@ -51,7 +52,7 @@ docker compose down -v     # stop and DELETE all data
 ## Tests
 
 ```bash
-docker compose exec backend sh /var/www/app/tests/run.sh
+docker compose exec backend sh /var/www/tests/run.sh
 ```
 Covers billing and electricity calculations, the API, and access rules between roles and tenants. Uses the separate database `bms_test`.
 
@@ -66,16 +67,46 @@ Covers billing and electricity calculations, the API, and access rules between r
 
 ## Layout
 ```
-backend/  public/index.php        entry point
+backend/  index.php               entry point (web root)
+          config/                 settings (config.example.php for hosting without Docker)
           src/routes.php          every endpoint and the roles allowed
           src/Controllers/        request handling
           src/Services/           billing, electricity, notifications, access rules
-          database/migrations/    schema (add 002_*.sql for changes)
-          bin/                    migrate, seed, scheduler
-frontend/ src/pages/              screens
-          src/components/         layout, tables, forms, charts, shadcn/ui
-docker-compose.yml
+          src/database/migrations/  schema
+          src/bin/                migrate, seed, scheduler
+          storage/                logs
+          uploads/                uploaded files (outside Docker)
+frontend/ src/pages/              web screens
+mobile/   src/pages/              the same screens in React Native, same file names
+downloads/                        put building-management.apk here to offer it on the web home page
+docker/   tests/  docker-compose.yml
 ```
+
+## Mobile app
+On the Android emulator, with Docker running:
+```bash
+docker compose --profile mobile up -d mobile
+adb reverse tcp:8081 tcp:8081 && adb reverse tcp:8080 tcp:8080
+adb shell am start -a android.intent.action.VIEW -d exp://localhost:8081 host.exp.exponent
+```
+The last command opens it in Expo Go.
+
+**Building the APK** (needs Node 22, Java 17 and the Android SDK with NDK):
+```bash
+cd mobile && npm ci && npx expo prebuild -p android
+cd android && ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a
+cp app/build/outputs/apk/release/app-release.apk ../../downloads/building-management.apk
+```
+The web Dashboard shows **Download app** once that file exists. The APK is signed with a debug key: fine for
+installing directly, not for the Play Store. On a phone, open **Server settings** on the sign-in screen and type the
+address of your deployed web app; `localhost` only works on the emulator.
+
+## Deploying the backend without Docker
+Upload the contents of `backend/` to the folder the domain serves `/api` from (Apache with `mod_rewrite`, PHP 8.3,
+`pdo_mysql`), copy `config/config.example.php` to `config/config.local.php` and fill it in, run
+`php src/bin/migrate.php` and `php src/bin/seed.php` once, and add a cron job every minute:
+`php src/bin/scheduler.php --once`. Build the web app with `npm run build` in `frontend/` and serve `dist/` on the
+same domain. On servers other than Apache, block web access to `config`, `src`, `storage` and `uploads`.
 
 ## Before putting it on a real server
 This setup is for local use. Going live needs HTTPS (`APP_URL=https://…`), a real mail provider (the mail sender has no TLS or login yet), database backups, `SEED_DEMO=false`, and a check of tax, invoice and electricity resale rules for your country.
