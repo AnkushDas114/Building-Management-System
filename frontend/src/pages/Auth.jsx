@@ -6,9 +6,10 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { GetApp } from "@/components/getapp";
 import { api } from "@/lib/api";
 
-function Shell({ title, description, children }) {
+function Shell({ title, description, children, below }) {
   return (
     <div className="grid min-h-dvh lg:grid-cols-[1.05fr_1fr]">
       <div className="relative hidden flex-col justify-between overflow-hidden bg-sidebar p-10 text-white lg:flex">
@@ -35,6 +36,7 @@ function Shell({ title, description, children }) {
             </CardHeader>
             <CardContent>{children}</CardContent>
           </Card>
+          {below}
         </div>
       </div>
     </div>
@@ -78,7 +80,7 @@ export function Login() {
   const client = useQueryClient();
   const navigate = useNavigate();
   return (
-    <Shell title="Sign in" description="Use the email address your account was created with.">
+    <Shell title="Sign in" description="Use the email address your account was created with." below={<GetApp className="mt-4" />}>
       <AuthForm
         label="Sign in"
         fields={[{ name: "email", label: "Email", type: "email", auto: "username" }, { name: "password", label: "Password", type: "password", auto: "current-password" }]}

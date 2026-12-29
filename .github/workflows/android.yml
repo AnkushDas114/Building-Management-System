@@ -1,0 +1,49 @@
+# Builds the Android app and publishes it as a release. The website always offers the newest one.
+# Runs when mobile/ changes on main, or by hand: Actions > Android app > Run workflow
+name: Android app
+
+on:
+  push:
+    branches: [main]
+    paths: ["mobile/**", ".github/workflows/android.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write   # create the release
+
+concurrency:
+  group: android
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: mobile
+    env:
+      EXPO_NO_TELEMETRY: "1"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 17
+      - run: npm ci --no-audit --no-fund
+      - name: Number this build, so phones accept it as an update
+        run: node -e 'const fs=require("fs"),a=JSON.parse(fs.readFileSync("app.json"));a.expo.android.versionCode=Number(process.env.GITHUB_RUN_NUMBER);fs.writeFileSync("app.json",JSON.stringify(a,null,2))'
+      - run: npx expo prebuild --platform android --no-install
+      - name: Build the APK for phones
+        working-directory: mobile/android
+        run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a,armeabi-v7a
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp android/app/build/outputs/apk/release/app-release.apk building-management.apk
+          gh release create "app-$GITHUB_RUN_NUMBER" building-management.apk --latest --target "$GITHUB_SHA" \
+            --title "Android app, build $GITHUB_RUN_NUMBER" --notes "Download building-management.apk on an Android phone and open it."

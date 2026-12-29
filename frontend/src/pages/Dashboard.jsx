@@ -1,9 +1,9 @@
 import { Link } from "react-router-dom";
-import { useQuery } from "@tanstack/react-query";
-import { AlertTriangle, Banknote, CircleDollarSign, DoorOpen, Download, Smartphone, FileSignature, Plus, Receipt, UserSquare2, Wallet, Wrench, Zap } from "lucide-react";
+import { AlertTriangle, Banknote, CircleDollarSign, DoorOpen, FileSignature, Plus, Receipt, UserSquare2, Wallet, Wrench, Zap } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Empty, PageHeader, Query, Stat, StatusBadge } from "@/components/common";
+import { GetApp } from "@/components/getapp";
 import { BarCard } from "@/components/charts";
 import { useApp, useData } from "@/lib/app";
 import { qs } from "@/lib/api";
@@ -126,36 +126,13 @@ function Tenant({ d }) {
   );
 }
 
-const APK = "/downloads/building-management.apk";
-
-/** Offered only when the APK is in public/downloads. Hosts may answer a missing file with index.html. */
-function GetApp() {
-  const apk = useQuery({
-    queryKey: ["apk"], staleTime: Infinity,
-    queryFn: () => fetch(APK, { method: "HEAD" }).then((r) => (r.ok && !(r.headers.get("content-type") || "").includes("text/html") ? Number(r.headers.get("content-length")) : 0)),
-  });
-  if (!apk.data) return null;
-  return (
-    <Card className="mb-4 gap-0 py-3">
-      <CardContent className="flex flex-wrap items-center gap-3 px-4">
-        <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-accent text-accent-foreground"><Smartphone className="size-4" /></span>
-        <div className="min-w-0 flex-1">
-          <div className="text-sm font-semibold">Mobile app for Android</div>
-          <div className="text-xs text-muted-foreground">APK · {Math.round(apk.data / 1048576)} MB</div>
-        </div>
-        <Button asChild size="sm"><a href={APK} download><Download /> Download app</a></Button>
-      </CardContent>
-    </Card>
-  );
-}
-
 export default function Dashboard() {
   const { user, buildingId } = useApp();
   const query = useData(`/dashboard${qs({ building_id: buildingId })}`);
   return (
     <>
       <PageHeader title={user.role.startsWith("tenant") ? user.tenant_name : `Hello, ${user.name.split(" ")[0]}`} description={new Date().toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" })} />
-      <GetApp />
+      <GetApp className="mb-4" />
       <Query query={query}>
         {(d) => d.role === "staff" ? <Staff d={d} /> : d.role === "tenant" ? <Tenant d={d} /> : (
           <ListCard title="My open jobs" rows={d.jobs} empty="No jobs assigned to you." to={(r) => `/maintenance/${r.id}`}
