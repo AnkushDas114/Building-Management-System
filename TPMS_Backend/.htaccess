@@ -1,0 +1,8 @@
+# BMS API (Apache / LiteSpeed)
+Options -Indexes
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  # Everything goes through index.php: no other file in this folder is ever served or run.
+  RewriteRule ^index\.php(/|$) - [L]
+  RewriteRule ^ index.php [QSA,L]
+</IfModule>

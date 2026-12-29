@@ -1,7 +1,7 @@
 import { DeviceEventEmitter } from "react-native";
 
-// The same PHP backend as the web app. On the Android emulator, "adb reverse tcp:8080 tcp:8080" makes this work.
-export const API_URL = process.env.EXPO_PUBLIC_API_URL || "http://localhost:8080";
+// The same PHP backend as the web app. For a local one: EXPO_PUBLIC_API_URL=http://localhost:8081 npm start
+export const API_URL = process.env.EXPO_PUBLIC_API_URL || "https://talentshapersorbit.com/TPMS_Backend";
 
 export class ApiError extends Error {
   constructor(message, status, fields) {

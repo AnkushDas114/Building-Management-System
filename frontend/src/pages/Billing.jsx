@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Choice, Confirm, DataTable, FormDialog, PageHeader, Query, StatusBadge, opts } from "@/components/common";
 import { useAction, useApp, useData } from "@/lib/app";
-import { qs } from "@/lib/api";
+import { API_URL, qs } from "@/lib/api";
 import { date, isoDate, money, number, words } from "@/lib/format";
 
 const METHODS = opts(["bank", "cash", "cheque", "card", "online", "other"]);
@@ -64,7 +64,7 @@ export function Invoices() {
   return (
     <>
       <PageHeader title={isTenant ? "Bills" : "Invoices"} description="Rent, electricity and other charges.">
-        <Button asChild variant="outline"><a href={`/api/invoices/export${filters}`}><Download /> CSV</a></Button>
+        <Button asChild variant="outline"><a href={`${API_URL}/api/invoices/export${filters}`}><Download /> CSV</a></Button>
         {canManage && (
           <>
             <Button variant="outline" disabled={generate.isPending} onClick={() => generate.mutate({ path: "/invoices/generate" }, { onSuccess: (d) => import("sonner").then(({ toast }) => toast.success(d.created ? `${d.created} rent invoices created` : "All rent invoices are up to date")) })}><RefreshCw /> Generate rent</Button>

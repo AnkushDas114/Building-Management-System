@@ -10,7 +10,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Confirm, DataTable, Empty, FormDialog, PageHeader, Query, StatusBadge, opts, DeleteButton } from "@/components/common";
 import { useAction, useApp, useData } from "@/lib/app";
-import { qs } from "@/lib/api";
+import { api, qs } from "@/lib/api";
 import { ROLES, date, dateTime, isoDate, money, words, phoneDigits } from "@/lib/format";
 
 export function Expenses() {
@@ -50,7 +50,7 @@ export function Announcements() {
   const [floors, setFloors] = useState({});
   useEffect(() => {
     if (!canManage) return;
-    Promise.all(buildings.map((b) => fetch(`/api/buildings/${b.id}`).then((r) => r.json()).then((d) => [b.id, d.floors || []]))).then((x) => setFloors(Object.fromEntries(x)));
+    Promise.all(buildings.map((b) => api(`/buildings/${b.id}`).then((d) => [b.id, d.floors || []]))).then((x) => setFloors(Object.fromEntries(x)));
   }, [canManage, buildings]);
   return (
     <>

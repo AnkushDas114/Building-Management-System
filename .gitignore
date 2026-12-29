@@ -1,4 +1,8 @@
 .env
+TPMS_Backend/config/config.php
+TPMS_Backend/storage/uploads/*
+TPMS_Backend/storage/logs/*
+!TPMS_Backend/storage/*/.gitkeep
 node_modules/
 dist/
 .DS_Store

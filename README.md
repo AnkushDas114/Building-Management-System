@@ -2,58 +2,51 @@
 
 Multi-building property management: floors, units, tenants, leases, rent and electricity billing, payments, maintenance, notifications and analytics.
 
-| Part | Technology | Folder |
-|---|---|---|
-| Frontend | React (JavaScript), Vite, Tailwind, shadcn/ui, served by nginx | `frontend/` |
-| Backend | Core PHP 8.3, no framework, no Composer packages | `backend/` |
-| Database | MySQL 8.4 | volume `db_data` |
-| Local email | Mailpit (catches all mail, nothing leaves your machine) | |
-
-## Run
-
-Docker Desktop must be running.
-
-```bash
-cp .env.example .env    # first time only; then set the passwords
-docker compose up -d --build
-```
-
-| Address | What |
+| Folder | What it is |
 |---|---|
-| http://localhost:8080 | The application |
-| http://localhost:8025 | Mailpit: invitations, reminders, password links |
-| 127.0.0.1:3307 | MySQL (3307 so it does not clash with a local MySQL) |
+| `TPMS_Backend/` | Core PHP REST API (PHP 8.1+, 8.3 recommended), MySQL. This whole folder goes to the web server. |
+| `TPMS_Backend/config/config.php` | Server settings and secrets: database login, website address, first administrator, mail. Never committed. |
+| `TPMS_Backend/src/migrations/` | The tables. For a change add the next numbered `.sql` file; it is applied on the next request. |
+| `frontend/` | Website (React, Vite, Tailwind, shadcn/ui). |
+| `mobile/` | App for Android and iOS (React Native, Expo). |
 
-### Demo accounts
-With `SEED_DEMO=true`, the first start creates sample data. All accounts use `DEMO_PASSWORD` from `.env`.
+## Put the API on your server (FTP)
 
-| Email | Role |
-|---|---|
-| admin@example.test | Super Admin |
-| owner@example.test | Building Owner |
-| manager@example.test | Building Manager |
-| technician@example.test | Technician |
-| tenant@example.test | Tenant Admin |
-| staff@example.test | Tenant User |
+> `https://talentshapersorbit.com/TPMS_Backend` has so far been the address of the older "Tenant & Property Management
+> System" with its own desktop and mobile apps. Those apps stop working when this folder replaces it.
+> Back up the old folder (especially `config/config.php` and `storage/uploads`) and its database first.
 
-`kirti@example.test` is the owner of a sample tenant company (Kirti Solar Power) with paid, overdue and upcoming bills. To add it to existing data: `docker compose exec backend php /var/www/app/bin/demo_company.php`.
+1. In the hosting control panel choose PHP 8.1 or newer and create a new, empty MySQL database with a user.
+2. Copy `TPMS_Backend/config/config.sample.php` to `config.php` in the same folder and replace every `CHANGE_ME`.
+3. Upload the whole `TPMS_Backend` folder (for an update: everything except `config/config.php` and `storage/`), including the hidden files `.htaccess` and `.user.ini`.
+4. Open `https://talentshapersorbit.com/TPMS_Backend/api/health`. This creates all tables and the administrator. `"needs_setup":false` means it is done.
+5. Sign in, then remove the `admin` block from `config.php` on the server.
 
-For an empty system, set `SEED_DEMO=false` before the first start; only `admin@example.test` is created.
+Errors are written to `TPMS_Backend/storage/logs/php.log` on the server. Uploaded documents are in `TPMS_Backend/storage/uploads`.
 
-## Data
-Data lives in the Docker volumes `db_data` (database), `uploads` (documents, photos) and `mail_data` (captured email) and survives restarts and rebuilds.
+Optional cron job, so that rent invoices, reminders and emails also run while nobody uses the app:
+`*/5 * * * * php /path/to/TPMS_Backend/cron.php`. Without it, visits trigger the same work.
 
-```bash
-docker compose down        # stop, keep data
-docker compose down -v     # stop and DELETE all data
-```
+## Put the website online
 
-## Tests
+`cd frontend && npm install && npm run build` (Node 22), then one of:
 
-```bash
-docker compose exec backend sh /var/www/app/tests/run.sh
-```
-Covers billing and electricity calculations, the API, and access rules between roles and tenants. Uses the separate database `bms_test`.
+- **Vercel** (root directory `frontend`): nothing else to set, `vercel.json` passes `/api` on to the backend.
+- **A subdomain such as `https://pms.talentshapersorbit.com`**: upload the contents of `dist` into the folder of that
+  subdomain, including `.htaccess`. Not into the folder of the TSO website: it would replace that website.
+
+`app_url` in `config.php` must be exactly the address where the website opens. It is used in invitation and password
+links, and on a subdomain only that address may call the API.
+
+## Mobile app
+
+It uses `https://talentshapersorbit.com/TPMS_Backend` by itself: `cd mobile && npm install && npm start`.
+
+## Run it on this computer
+
+1. Start MySQL and fill in `TPMS_Backend/config/config.php` with `'app_url' => 'http://localhost:5173'`.
+2. `cd TPMS_Backend && php -S localhost:8081 index.php`
+3. `cd frontend && npm install && npm run dev`, then open http://localhost:5173
 
 ## Rules the system follows
 - Rent invoices are created a few days before each period (Settings).
@@ -62,23 +55,7 @@ Covers billing and electricity calculations, the API, and access rules between r
 - Payments go to the chosen invoice (if any), then the oldest due. Extra money is kept as advance credit.
 - Issued invoices are never edited: use a credit note, or void one with no payments.
 - A late fee is added once per rent invoice, after the grace days. Electricity never gets a late fee.
-- The scheduler runs hourly: rent invoices, late fees, reminders, lease expiry, scheduled work, email.
-
-## Layout
-```
-backend/  public/index.php        entry point
-          src/routes.php          every endpoint and the roles allowed
-          src/Controllers/        request handling
-          src/Services/           billing, electricity, notifications, access rules
-          database/migrations/    schema (add 002_*.sql for changes)
-          bin/                    migrate, seed, scheduler
-frontend/ src/pages/              screens
-          src/components/         layout, tables, forms, charts, shadcn/ui
-docker-compose.yml
-```
-
-## Before putting it on a real server
-This setup is for local use. Going live needs HTTPS (`APP_URL=https://…`), a real mail provider (the mail sender has no TLS or login yet), database backups, `SEED_DEMO=false`, and a check of tax, invoice and electricity resale rules for your country.
+- Once an hour: rent invoices, late fees, reminders, lease expiry, scheduled work, email.
 
 ## Changing who rents a unit
 Open a building, press the pencil on a unit and choose the tenant (or "Vacant"). The old lease ends the day before,
